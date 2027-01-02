@@ -27,7 +27,8 @@ p{color:var(--mu)}b,strong{font-weight:650;color:var(--tx)}
 button,input,select,textarea{font:inherit;color:inherit}
 button{border:0;background:none;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--tx);outline-offset:2px}
-.btn{display:block;width:100%;min-height:56px;padding:12px 18px;border-radius:18px;background:var(--s2);font-weight:650;text-align:center}
+.btn{display:block;color:var(--tx);width:100%;min-height:56px;padding:12px 18px;border-radius:18px;background:var(--s2);font-weight:650;text-align:center}
+a.btn{line-height:32px}
 .btn.main{background:var(--cal);color:var(--ink)}
 .btn:active,.row:active,.chip:active{filter:brightness(1.15)}
 .btn[disabled]{opacity:.45}
@@ -347,7 +348,7 @@ RAW.trim().split('\n').forEach(l=>{
 });
 
 /* ---------- Datos ---------- */
-const blank=()=>({app:'contador-calorias',v:1,profile:null,target:null,custom:[],log:{},weights:{},backup:null,skip:null,ex:{},sl:{}});
+const blank=()=>({app:'contador-calorias',v:1,profile:null,target:null,custom:[],log:{},weights:{},backup:null,skip:null,ex:{},sl:{},send:null});
 let canSave=true,db=blank();
 function clean(d){
   if(!d||d.app!=='contador-calorias')throw 0;
@@ -358,11 +359,12 @@ function clean(d){
   if(o.profile&&!o.target)o.target=calc(o.profile).t;
   if(!o.profile)o.target=null;
   (Array.isArray(d.custom)?d.custom:[]).forEach(f=>{if(f&&f.n)o.custom.push({n:s(f.n),...mac(f),u:n(f.u,1,5000)||100})});
-  for(const k in d.log||{})if(dk.test(k)&&Array.isArray(d.log[k])){const a=d.log[k].filter(e=>e&&e.n).map(e=>({id:s(e.id,30)||uid(),n:s(e.n),q:n(e.q,0,20000),...mac(e),t:okT(e.t)}));if(a.length)o.log[k]=a}
+  for(const k in d.log||{})if(dk.test(k)&&Array.isArray(d.log[k])){const a=d.log[k].filter(e=>e&&e.n).map(e=>({id:s(e.id,30)||uid(),n:s(e.n),q:n(e.q,0,20000),...mac(e),t:okT(e.t),x:!!e.x}));if(a.length)o.log[k]=a}
   for(const k in d.weights||{})if(dk.test(k)&&n(d.weights[k],0,350)>=30)o.weights[k]=n(d.weights[k],30,350);
   o.backup=dk.test(d.backup)?d.backup:null;
   for(const k in d.ex||{})if(dk.test(k)&&Array.isArray(d.ex[k])){const a=d.ex[k].filter(e=>e&&okT(e.a)).map(e=>({id:s(e.id,30)||uid(),a:e.a,min:n(e.min,1,1440),sp:n(e.sp,1,1440),n:s(e.n,40),kcal:n(e.kcal,0,9999),src:['m','e','w'].includes(e.src)?e.src:'m',del:!!e.del}));if(a.length)o.ex[k]=a}
   for(const k in d.sl||{})if(dk.test(k)&&d.sl[k]&&n(d.sl[k].min,0,1440)>0)o.sl[k]={min:n(d.sl[k].min,1,1440),man:!!d.sl[k].man,bed:!!d.sl[k].bed};
+  o.send=Array.isArray(d.send)&&d.send.length?d.send.map(x=>s(x,30)):null;
   o.skip=dk.test(d.skip)?d.skip:null;
   return o;
 }
@@ -510,7 +512,7 @@ function hoy(){
   <div class="ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="88" stroke="var(--s2)"/>${arc(fr,'var(--cal)')}${arc(ov,'#FFF1C7')}</svg><div class="mid"><div class="big" id="rem">${fmt(Math.abs(rem))}</div><span>${rem>=0?'kcal restantes':'kcal por encima de tu referencia'}</span></div></div>
   <p class="eq"><b id="eaten">${fmt(s.k)}</b> consumidas de <b>${fmt(t.k)}</b> kcal</p>${low(t.k)}${weekCard()}
   <div class="card">${mac('Proteínas','p','p')}${mac('Carbohidratos','c','c')}${mac('Grasas','g','g')}</div>
-  <div class="card"><h2>Lo que has comido</h2>${li.length?li.map(e=>`<button class="row" data-a="edit" data-v="${esc(e.id)}"><span class="t">${esc(e.n)}<small>${e.t?e.t+' · ':''}${fmt(e.q,1)} g</small></span><span class="k">${fmt(ek(e))} kcal</span></button>`).join(''):`<p class="empty">Todavía no hay alimentos ${isT?'hoy':'este día'}.</p>`}<button class="btn main" style="margin-top:12px" data-a="tab" data-v="agregar">Agregar alimento</button></div>${bodyCard()}`;
+  <div class="card"><h2>Lo que has comido</h2>${li.length?li.map(e=>`<button class="row" data-a="edit" data-v="${esc(e.id)}"><span class="t">${esc(e.n)}<small>${e.t?e.t+' · ':''}${fmt(e.q,1)} g${e.x?' · en Salud':''}</small></span><span class="k">${fmt(ek(e))} kcal</span></button>`).join(''):`<p class="empty">Todavía no hay alimentos ${isT?'hoy':'este día'}.</p>`}<button class="btn main" style="margin-top:12px" data-a="tab" data-v="agregar">Agregar alimento</button>${sendBox()}</div>${bodyCard()}`;
 }
 function agregar(){
   return`<h1>Agregar</h1>${day===key()?'':`<p class="note">Se agregará a: <b>${dayName(day)}</b></p>`}
@@ -647,6 +649,20 @@ function weekBody(K){
   <div class="card"><h2>Ejercicio</h2><div class="stat" id="tote" style="font-size:32px">${n?dur(ex.reduce((a,b)=>a+b,0)):'–'}</div><p>${n?`En ${n} ${n===1?'sesión':'sesiones'} en los últimos 7 días`:'Aparecerá cuando registres una sesión.'}</p>${bars(ex,'c',m=>fmt(m),'ejercicio')}</div>`;
 }
 
+/* ---------- Enviar comidas a Salud ----------
+   Una línea por comida (misma fecha y hora): fecha|kcal|proteínas|carbohidratos|grasas
+   Solo números enteros: con decimales, un iPhone en español podría confundir punto y coma. */
+const todo=()=>Object.keys(db.log).sort().flatMap(k=>db.log[k].filter(e=>!e.x).map(e=>[k,e]));
+const iso=d=>{const z=-d.getTimezoneOffset(),a=Math.abs(z);return key(d)+'T'+hm(d)+':00'+(z<0?'-':'+')+pad(Math.floor(a/60))+':'+pad(a%60)};
+function sendText(l){
+  const m=new Map();l.forEach(([k,e])=>{const[h,q]=(e.t||'12:00').split(':'),d=toD(k);d.setHours(+h,+q,0,0);const i=iso(new Date(Math.min(d,Date.now()))),o=m.get(i)||[0,0,0,0];o[0]+=ek(e);o[1]+=em(e,'p');o[2]+=em(e,'c');o[3]+=em(e,'g');m.set(i,o)});
+  return[...m].map(([i,o])=>[i,...o.map(Math.round)].join('|')).join('\n');
+}
+function sendBox(){
+  if(db.send)return`<div class="note" style="background:var(--s2)"><strong>Comidas copiadas.</strong> Ejecuta el atajo y luego confirma aquí.<div class="stack" style="margin-top:12px"><a class="btn main" style="text-decoration:none" href="shortcuts://run-shortcut?name=${encodeURIComponent('Calorías a Salud')}">Abrir el atajo</a><button class="btn" style="background:var(--s1)" data-a="sent">Ya están en Salud</button><button class="btn" style="background:var(--s1)" data-a="unsend">No se registraron</button></div></div>`;
+  const n=todo().length;return n?`<button class="btn" style="margin-top:12px" data-a="send">Enviar a Salud (${n})</button>`:'';
+}
+
 /* ---------- Hojas ---------- */
 const dlg=$('#dlg');
 function open(h){if(dlg.contains($('#toast'))){$('#toast').hidden=true;document.body.append($('#toast'))}dlg.innerHTML=h;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
@@ -699,6 +715,11 @@ const A={
   delfood(v){const[f]=db.custom.splice(v,1);index();save();render();toast('Alimento quitado',()=>{db.custom.splice(v,0,f);index();save();render()})},
   askw(){askWeight()},skipw(){db.skip=sunday();save();dlg.close();render()},
   async paste(){let t='';try{t=await navigator.clipboard.readText()}catch(e){return pasteSheet('Mantén presionado el cuadro y toca Pegar.')}if(!importHealth(t))pasteSheet('Lo que tienes copiado no viene del atajo. Ejecútalo primero o pega el texto aquí.')},
+  async send(){const l=todo(),t=sendText(l);if(!l.length)return;
+    try{await navigator.clipboard.writeText(t)}catch(e){return toast('No se pudo copiar. Inténtalo de nuevo.')}
+    db.send=l.map(x=>x[1].id);save();render()},
+  sent(){const I=new Set(db.send),n=I.size;Object.values(db.log).flat().forEach(e=>{if(I.has(e.id))e.x=true});db.send=null;save();render();toast(n===1?'1 alimento marcado':n+' alimentos marcados',()=>{Object.values(db.log).flat().forEach(e=>{if(I.has(e.id))e.x=false});save();render()})},
+  unsend(){db.send=null;save();render()},
   sleep(){sleepSheet()},ex(v){exSheet(v)},
   delsl(){const d=day,o=db.sl[d];delete db.sl[d];save();dlg.close();render();toast('Sueño quitado',()=>{db.sl[d]=o;save();render()})},
   delex(){const d=day,i=db.ex[d].findIndex(e=>e.id===sheet.ex),e=db.ex[d][i];if(e.src==='m')db.ex[d].splice(i,1);else e.del=true;if(!db.ex[d].length)delete db.ex[d];save();dlg.close();render();toast('Ejercicio quitado',()=>{if(e.src==='m')(db.ex[d]=db.ex[d]||[]).splice(i,0,e);else e.del=false;save();render()})},
